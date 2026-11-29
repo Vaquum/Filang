@@ -157,18 +157,6 @@ impl Session {
                     .map_or_else(|| "null".into(), study::quote);
                 Ok(format!("{{\"id\":{id}}}"))
             }
-            b"calendar" => {
-                let study = self
-                    .study
-                    .as_mut()
-                    .ok_or("load a study recording from CSV first")?;
-                if text.is_empty() {
-                    study.set_pinned_calendar()?;
-                } else {
-                    study.set_calendar(text)?;
-                }
-                Ok("null".into())
-            }
             b"calendar-named" => {
                 let (table, tsv) = text
                     .split_once('\n')

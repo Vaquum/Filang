@@ -102,18 +102,6 @@ impl Study {
         })
     }
 
-    pub fn set_calendar(&mut self, tsv: &str) -> Result<()> {
-        self.set_calendar_named(extension::PINNED_CALENDAR, tsv)
-    }
-
-    pub fn set_pinned_calendar(&mut self) -> Result<()> {
-        self.set_calendar(include_str!("../../study/catalogue/nyse.tsv"))?;
-        self.calendar_sha256 = Some(crate::hash::sha256(include_bytes!(
-            "../../study/nyse-sessions.json"
-        )));
-        Ok(())
-    }
-
     pub fn set_calendar_named(&mut self, table: &str, tsv: &str) -> Result<()> {
         if table.is_empty() || table.chars().any(|ch| ch.is_whitespace() || ch == '/') {
             return Err("invalid calendar table id".into());

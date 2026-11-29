@@ -116,9 +116,9 @@ class Engine:
     def load_csv(self, csv, interval_ms, *, instrument="BTCUSDT"):
         return self._call("load-csv", f"{_fields(interval_ms, instrument)}\n{csv}")
 
-    def set_calendar(self, tsv="", *, table=None):
-        if table is None:
-            return self._call("calendar", tsv)
+    def set_calendar(self, tsv, *, table):
+        if not tsv or not table:
+            raise FilangError("set_calendar needs the session table's text and its id")
         return self._call("calendar-named", f"{table}\n{tsv}")
 
     def install_definition(self, text, sha256):
