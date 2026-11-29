@@ -82,7 +82,7 @@ measure close_return(after: [1h, 4h])`,
   {
     id: 'extension',
     group: 'More examples',
-    title: 'Extension: Quiet Friday close (v1)',
+    title: 'Extension: Quiet Friday close (v3)',
     text: `on BTCUSDT 15m
 find "Wick rejection"
 where quiet_friday_close_v3(last: {30m | 1h})
