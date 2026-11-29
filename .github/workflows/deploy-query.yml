@@ -8,6 +8,7 @@ on:
       - 'query/**'
       - 'bindings/fetch_browser.py'
       - 'study/data-provenance.json'
+      - 'study/market-calendar.json'
       - 'study/recording-lock.json'
       - 'study/prepare_recording.py'
       - '.github/workflows/deploy-query.yml'
@@ -92,7 +93,7 @@ jobs:
           ssh "$DEPLOY_USER@$DEPLOY_HOST" "mkdir -p '$DEPLOY_DIR'"
           rsync -az --delete --relative \
             query bindings/fetch_browser.py \
-            study/data-provenance.json study/recording-lock.json study/prepare_recording.py \
+            study/data-provenance.json study/market-calendar.json study/recording-lock.json study/prepare_recording.py \
             "$DEPLOY_USER@$DEPLOY_HOST:$DEPLOY_DIR/"
       - name: Build and start
         run: |
@@ -145,15 +146,15 @@ jobs:
           else
             echo "::warning::Query is up but is not getting bars from the cube: $(printf '%s' "$answer" | head -c 300)"
           fi
-      - name: Say whether field-data-api's NYSE calendar is reaching it
+      - name: Say whether the published NYSE sessions are reaching it
         run: |
           set -euo pipefail
-          # Without it the cube windows are asked with the engine's pinned table, whose days lie outside them, so their
-          # session conditions are unknown. That does not fail the deploy either; it is said here.
+          # Without them the bench has no session table and session conditions are refused. That does not fail the
+          # deploy either; it is said here.
           # shellcheck disable=SC2029
           answer=$(ssh "$DEPLOY_USER@$DEPLOY_HOST" "curl -s --max-time 60 'http://127.0.0.1:$QUERY_PORT/calendar/nyse' | head -c 4000" || true)
-          if printf '%s' "$answer" | grep -q '"source":"field-data-api"'; then
+          if printf '%s' "$answer" | grep -q '"source":"vaquum/market_calendar"'; then
             echo "NYSE calendar: $(printf '%s' "$answer" | grep -o '"table":"[^"]*"') $(printf '%s' "$answer" | grep -o '"coverage":{[^}]*}') $(printf '%s' "$answer" | grep -o '"sessions":[0-9]*')"
           else
-            echo "::warning::Query is up but is not getting its NYSE calendar from field-data-api: $(printf '%s' "$answer" | head -c 300)"
+            echo "::warning::Query is up but is not getting the published NYSE sessions: $(printf '%s' "$answer" | head -c 300)"
           fi

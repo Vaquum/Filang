@@ -17,8 +17,14 @@ const { loadEnvironment } = await import('../../study/verify/node-env.js');
 const { analyze } = await import('../../study/src/check.js');
 const { runAnalysis } = await import('../../study/src/engine.js');
 
-const recording = await load();
+// Both engines are asked with one session table: the reference engine's own, handed to the bench as its server would.
 const old = loadEnvironment();
+const sessions = [[old.cal.covStart, old.cal.covEnd], ...old.cal.sessions.map((s) => [s.dayStart, s.close, s.weekday])].map((row) => row.join('\t')).join('\n') + '\n';
+const site = globalThis.fetch;
+globalThis.fetch = (input, init) => (String(input) === '/calendar/nyse'
+  ? Promise.resolve(Response.json({ table: old.cal.id, tsv: sessions, provenance: { source: 'study/nyse-sessions.json' } }))
+  : site(input, init));
+const recording = await load();
 const R = rec();
 const baselineDir = process.env.FILANG_BASELINE_ENGINE_DIR;
 let baseline;
@@ -26,7 +32,7 @@ if (baselineDir) {
   const { FilangEngine } = await import(pathToFileURL(resolve(baselineDir, 'index.mjs')));
   baseline = await FilangEngine.create(await readFile(resolve(baselineDir, 'filang_engine.wasm')));
   baseline.loadCsv(recording.csv, R.barMs, { instrument: R.instrument });
-  baseline.setCalendar();
+  baseline.setCalendar(sessions, { table: old.cal.id });
 }
 
 // ---- the recording the charts read is the recording the reference engine reads

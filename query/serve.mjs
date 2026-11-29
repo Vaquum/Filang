@@ -4,15 +4,15 @@
 // 127.0.0.1 only, behind the host's Caddy and the Portal login.
 // With CUBE_URL set to Cube's bridge it also serves the cube's bars for Cube's time windows (/bars); without it,
 // or when the bridge cannot answer, the bench reads the pinned recording.
-// With FIELD_DATA_URL set to Vaquum's field-data-api, the service Cube reads its calendar from, it also serves the
-// nyse_regular table the cube windows are asked with (/calendar/nyse), rewritten from the NYSE sessions that service
-// publishes. Without it, or when the service cannot answer, cube windows use the engine's pinned table.
+// It serves the nyse_regular table every window is asked with (/calendar/nyse), rewritten from the NYSE sessions
+// published as vaquum/market_calendar at the revision study/market-calendar.json pins. When they cannot be read, the
+// bench has no session table and the engine refuses session conditions with its own reason.
 import { createServer } from 'node:http';
 import { readFile, stat } from 'node:fs/promises';
 import { extname, join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { cubeSource, CubeError, INTERVALS, WINDOWS } from './cube.mjs';
-import { fieldDataCalendar, CalendarError } from './calendar.mjs';
+import { publishedCalendar, CalendarError } from './calendar.mjs';
 
 const HERE = fileURLToPath(new URL('.', import.meta.url));
 // The pinned recording and the provenance that names its digest. The recording is built by study/prepare_recording.py.
@@ -24,7 +24,10 @@ const engineAssets = new Set(['index.mjs', 'worker-client.mjs', 'worker.mjs', 'f
 const host = process.env.HOST || '127.0.0.1';
 const port = Number(process.env.PORT || process.argv[2] || 8790);
 const cube = process.env.CUBE_URL ? cubeSource({ url: process.env.CUBE_URL }) : null;
-const fieldData = process.env.FIELD_DATA_URL ? fieldDataCalendar({ url: process.env.FIELD_DATA_URL, token: process.env.FIELD_DATA_API_TOKEN || null }) : null;
+// The published sessions: the pin, and where the dataset is read from (Hugging Face; a check may name a stand-in).
+const CALENDAR_PIN = resolve(process.env.FILANG_MARKET_CALENDAR_PIN || join(HERE, '../study/market-calendar.json'));
+const calendarPin = JSON.parse(await readFile(CALENDAR_PIN, 'utf8'));
+const calendar = publishedCalendar({ pin: calendarPin, base: process.env.FILANG_MARKET_CALENDAR_BASE || undefined });
 // The window the bench opens on when the cube answers: about as many 15m bars as the pinned recording holds.
 const DEFAULT_WINDOW = '180d';
 
@@ -64,8 +67,7 @@ const server = createServer(async (req, res) => {
     }
     const json = (status, body) => { res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' }); res.end(req.method === 'HEAD' ? undefined : JSON.stringify(body)); };
     if (path === 'calendar/nyse') {
-      if (!fieldData) return json(404, { error: 'this server reads no field-data-api calendar' });
-      try { return json(200, await fieldData.nyse()); }
+      try { return json(200, await calendar.nyse()); }
       catch (e) {
         if (!(e instanceof CalendarError)) throw e;
         return json(502, { error: e.message });
@@ -100,5 +102,5 @@ for (const sig of ['SIGTERM', 'SIGINT']) process.once(sig, () => server.close(()
 server.listen(port, host, async () => {
   const gone = await missing();
   // The port it bound, which is the port asked for unless that was 0: a check that starts its own server asks for any.
-  console.log(`Filang query bench on http://${host}:${server.address().port}/ · engine ${ENGINE} · bars ${cube ? `cube at ${process.env.CUBE_URL}` : 'pinned recording'} · calendar ${fieldData ? `field-data-api at ${process.env.FIELD_DATA_URL}` : 'pinned table'}${gone.length ? ` · MISSING ${gone.join(', ')}` : ''}`);
+  console.log(`Filang query bench on http://${host}:${server.address().port}/ · engine ${ENGINE} · bars ${cube ? `cube at ${process.env.CUBE_URL}` : 'pinned recording'} · calendar ${calendarPin.dataset}@${calendarPin.revision}${gone.length ? ` · MISSING ${gone.join(', ')}` : ''}`);
 });

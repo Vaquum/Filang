@@ -1000,9 +1000,9 @@ function renderDrawer() {
 
 /** Where the run's nyse_regular table came from, as the drawer states it. */
 function calendarSource(cal) {
-  if (!cal || cal.pinned) return `the engine’s pinned table${cal?.error ? ` · field-data-api not read: ${cal.error}` : ''}`;
+  if (!cal?.table) return `none · ${cal?.error ?? 'no NYSE sessions'}`;
   const p = cal.provenance;
-  return `field-data-api ${p.route} · snapshot ${p.snapshot_id.slice(0, 12)}… · revision ${p.revision_id.slice(0, 12)}… · New York dates ${p.coverage.start} … ${p.coverage.end} (end exclusive) · ${int(p.sessions)} sessions, ${int(p.early_closes)} early closes`;
+  return `${p.source} ${p.file} · revision ${p.revision.slice(0, 12)}… · New York dates ${p.coverage.start} … ${p.coverage.end} (end exclusive) · ${int(p.sessions)} sessions, ${int(p.early_closes)} early closes`;
 }
 
 // ---------------------------------------------------------------- add a condition

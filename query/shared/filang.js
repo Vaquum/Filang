@@ -100,8 +100,8 @@ async function fromCube(window) {
   return { csv: body.csv, provenance: body.provenance };
 }
 
-/** The nyse_regular table the server builds from field-data-api, or why there is none: { table, tsv, provenance } or { error }. */
-async function fieldCalendar() {
+/** The nyse_regular table the server builds from the published sessions, or why there is none: { table, tsv, provenance } or { error }. */
+async function marketCalendar() {
   try {
     const answer = await fetch('/calendar/nyse', { cache: 'no-store' });
     const body = await answer.json().catch(() => null);
@@ -113,17 +113,17 @@ async function fieldCalendar() {
 /** Load the bars the bench reads: the pinned recording, or one of Cube's windows from the cube itself. */
 export async function load(window = PINNED) {
   if (bundle && held === window) return bundle;
-  // The pinned recording is asked with the engine's pinned table, which covers it. A cube window is asked with the
-  // table built from field-data-api's NYSE calendar, or with the pinned table, and the reason, when there is none.
-  const [{ csv, provenance }, field] = await Promise.all(window === PINNED ? [pinned(), null] : [fromCube(window), fieldCalendar()]);
+  // Every window is asked with the table built from the published NYSE sessions. When there is none, the engine has
+  // no session table and refuses session conditions with its own reason, which the bench shows.
+  const [{ csv, provenance }, field] = await Promise.all([window === PINNED ? pinned() : fromCube(window), marketCalendar()]);
   const rec = readRecording(csv, provenance);
   // The engine holds one recording, and its calendar is set again for each. It keeps the bars it has when it
   // refuses new ones; bars it took but the charts read differently are put out again for the ones on screen.
   const give = (text, r, cal) => {
     const { slots } = engine.loadCsv(text, r.barMs, { instrument: r.instrument });
-    if (!cal?.tsv) { engine.setCalendar(); return { slots, calendar: { pinned: true, error: cal?.error ?? null } }; }
-    try { engine.setCalendar(cal.tsv, { table: cal.table }); return { slots, calendar: { pinned: false, table: cal.table, tsv: cal.tsv, provenance: cal.provenance } }; }
-    catch (e) { engine.setCalendar(); return { slots, calendar: { pinned: true, error: `the engine refused ${cal.table}: ${e.message}` } }; }
+    if (!cal?.tsv) return { slots, calendar: { error: cal?.error ?? 'no NYSE sessions' } };
+    try { engine.setCalendar(cal.tsv, { table: cal.table }); return { slots, calendar: { table: cal.table, tsv: cal.tsv, provenance: cal.provenance } }; }
+    catch (e) { return { slots, calendar: { error: `the engine refused ${cal.table}: ${e.message}` } }; }
   };
   const { slots, calendar } = give(csv, rec, field);
   if (slots !== rec.n) {
