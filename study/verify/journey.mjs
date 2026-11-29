@@ -105,9 +105,10 @@ try {
   await check(other, 4, 20);
   await other.getByText('Agent definitions', { exact: true }).click();
   const artifact = JSON.parse(
-    await readFile(new URL('../extensions/quiet_friday_close.v2.json', import.meta.url), 'utf8'),
+    await readFile(new URL('../extensions/quiet_friday_close.v4.json', import.meta.url), 'utf8'),
   );
   artifact.id = 'portable_containment';
+  artifact.version = 2;
   artifact.title = 'Portable containment';
   artifact.example = 'portable_containment_v2()';
   await other

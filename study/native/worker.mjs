@@ -24,7 +24,7 @@ export async function startWorker(bundle, csv) {
       writeFile(bars,csv),
       writeFile(calendar, [[cal.covStart,cal.covEnd].join('\t'), ...rows].join('\n') + '\n'),
     ]);
-    child = spawn(BINARY,['study','--bars',bars,'--calendar',calendar,'--interval-ms',String(bundle.rec.barMs)],
+    child = spawn(BINARY,['study','--bars',bars,'--calendar',calendar,'--calendar-table',cal.id,'--interval-ms',String(bundle.rec.barMs)],
       {stdio:['pipe','pipe','inherit']});
     const ready = new Promise((resolve,reject) => queue.push({resolve,reject}));
     child.on('error',fail);

@@ -1,6 +1,6 @@
 // Builds the evaluation environment from raw file bytes. Shared by the browser and Node.
 
-import { parseRecording, SessionCalendar, sha256Hex, dateUTC } from './data.js';
+import { parseRecording, publishedSessions, SessionCalendar, sha256Hex, dateUTC } from './data.js';
 import { Registry, RECORDING_CAPABILITIES } from './registry.js';
 import { registerExtension } from './check.js';
 import { EvalContext } from './engine.js';
@@ -9,24 +9,27 @@ import { runConformance } from './conformance.js';
 export const DATA_FILES = Object.freeze({
   bars: 'recorded-bars.csv',
   provenance: 'data-provenance.json',
-  sessions: 'nyse-sessions.json',
+  sessions: 'nyse_sessions.json',
+  calendarPin: 'market-calendar.json',
 });
 
-export const EXTENSION_FILES = Object.freeze(['extensions/quiet_friday_close.v1.json', 'extensions/quiet_friday_close.v2.json']);
+export const EXTENSION_FILES = Object.freeze(['extensions/quiet_friday_close.v3.json', 'extensions/quiet_friday_close.v4.json']);
 
 /** Calendar names usable in queries, bound to pinned tables. */
 export const CALENDAR_BINDINGS = Object.freeze([
-  { name: 'nyse_regular', file: DATA_FILES.sessions, description: 'NYSE regular (core) session, pinned table' },
+  { name: 'nyse_regular', file: DATA_FILES.sessions, description: 'NYSE regular (core) session, published vaquum/market_calendar' },
 ]);
 
-export function buildEnvironment({ csvBytes, provenanceBytes, sessionsBytes, extensions = [] }) {
+export function buildEnvironment({ csvBytes, provenanceBytes, sessionsBytes, calendarPinBytes, extensions = [] }) {
   const dec = new TextDecoder('utf-8');
   const provenance = JSON.parse(dec.decode(provenanceBytes));
   const digest = sha256Hex(csvBytes);
   const digestVerified = digest === provenance.csv_sha256;
   const rec = parseRecording(dec.decode(csvBytes), provenance, digest);
   const sessionsDigest = sha256Hex(sessionsBytes);
-  const cal = new SessionCalendar(JSON.parse(dec.decode(sessionsBytes)), sessionsDigest);
+  const cal = new SessionCalendar(publishedSessions(sessionsBytes, JSON.parse(dec.decode(calendarPinBytes))), null);
+  // A run pins the table it was asked with: the digest of the engine's table text, as the engine itself pins it.
+  cal.digest = sha256Hex(new TextEncoder().encode(cal.engineTable()));
   const calendars = new Map([[CALENDAR_BINDINGS[0].name, cal]]);
   const registry = new Registry();
   const env = {

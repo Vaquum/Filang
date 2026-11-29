@@ -8,7 +8,7 @@ const HOUR = 3600000;
 const ANCHOR = Date.parse('2025-03-28T19:30:00Z');
 const TASK =
   'Build one BTCUSDT 15m study of closes above the prior 18-hour high. Include every qualifying close. Group by the direction of the latest completed four-hour bar and read close returns one and four hours later.';
-const practiceQuery = 'on BTCUSDT 15m\nfind "Wick rejection"\nwhere quiet_friday_close(last: {30m | 1h})';
+const practiceQuery = 'on BTCUSDT 15m\nfind "Wick rejection"\nwhere quiet_friday_close_v3(last: {30m | 1h})';
 
 export function checkPrediction(env, change, reason) {
   const a = analyze(practiceQuery, env.env);

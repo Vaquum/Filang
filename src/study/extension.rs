@@ -12,6 +12,8 @@ pub(super) const PINNED_CALENDAR: &str = "nyse-core-2025-01-05-v1";
 pub(super) const BUNDLED: &[&str] = &[
     include_str!("../../study/extensions/quiet_friday_close.v1.json"),
     include_str!("../../study/extensions/quiet_friday_close.v2.json"),
+    include_str!("../../study/extensions/quiet_friday_close.v3.json"),
+    include_str!("../../study/extensions/quiet_friday_close.v4.json"),
 ];
 
 pub(super) struct Definition {

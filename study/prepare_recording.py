@@ -1,4 +1,5 @@
-"""Recreate the pinned study recording and Composer tapes from their source checkouts."""
+"""Recreate the pinned study recording and Composer tapes from their source checkouts, and install the published NYSE
+sessions at the revision study/market-calendar.json pins."""
 
 import argparse
 import hashlib
@@ -9,6 +10,7 @@ from pathlib import Path
 import subprocess
 import sys
 import types
+import urllib.request
 
 import polars as pl
 
@@ -67,9 +69,16 @@ def main():
             raise ValueError(f"{name} differs from its published byte digest ({digest(data)}).")
     dest = Path(os.environ.get("FILANG_STUDY_DATA", ROOT.parent / "data" / "study"))
     dest.mkdir(parents=True, exist_ok=True)
+    calendar = json.loads((ROOT / "market-calendar.json").read_text())
+    url = f"https://huggingface.co/datasets/{calendar['dataset']}/resolve/{calendar['revision']}/{calendar['file']}"
+    with urllib.request.urlopen(url, timeout=60) as answer:
+        sessions = answer.read(calendar["bytes"] + 1)
+    if len(sessions) != calendar["bytes"] or digest(sessions) != calendar["sha256"]:
+        raise ValueError(f"{calendar['file']} differs from the file {calendar['dataset']}@{calendar['revision']} pins.")
     for name, data in resulting.items():
         (dest / Path(name).name).write_bytes(data)
-    print(f"Recreated all three pinned assets at {dest}")
+    (dest / calendar["file"]).write_bytes(sessions)
+    print(f"Recreated all three pinned assets and installed the published NYSE sessions at {dest}")
 
 
 if __name__ == "__main__":

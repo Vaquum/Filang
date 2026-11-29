@@ -63,10 +63,10 @@ const find = 'on BTCUSDT 15m\nfind ';
 const chainSlot = e.rec.slotClosingAt(Date.parse('2025-03-28T19:30:00Z'));
 const queries = [
   ...['starter','transfer','transfer-filter'].map(id=>EXAMPLES.find(x=>x.id===id).text),
-  find + 'exact_g1("g1:o:0,1,2,2,u") where quiet_friday_close(last: {30m | 1h})',
+  find + 'exact_g1("g1:o:0,1,2,2,u") where quiet_friday_close_v3(last: {30m | 1h})',
   find + 'exact_g1("g1:u:0,1,2,2") measure close_return(after: 4h)',
   find + 'exact_g1(' + JSON.stringify(g1FromRecording(e.rec,e.rec.slotClosingAt(Date.parse('2025-03-28T19:30:00Z')),2)) + ')',
-  find + '"Wick rejection" where quiet_friday_close_v2(last: 1h) measure close_return(after: [1h,4h])',
+  find + '"Wick rejection" where quiet_friday_close_v4(last: 1h) measure close_return(after: [1h,4h])',
   find + '"Wick rejection" where not held("Quiet range", for: 48h)',
   find + '"Wick rejection" group by weekday(nyse_regular) = fri measure close_return(after: 7d)',
   find + 'wick_rejection(body_max: 0.' + '3'.repeat(4310) + ', wick_min: 45%) where weekday(nyse_regular) = closed',
@@ -79,7 +79,7 @@ const queries = [
   // both readings of one code in one plan: they must not answer from each other's keys
   find + 'chained_g1("g1:o:0,1,3,4,u;2,3,5,6,u") and exact_g1("g1:o:0,1,3,4,u;2,3,5,6,u")',
   find + 'chained_g1("g1:o:1,3,4,5,u;0,2,4,6,d") or exact_g1("g1:o:0,1,3,4,u;2,3,5,6,u")',
-  find + '"Wick rejection" where weekday(nyse_regular) = closed and not session_tail(nyse_regular,last:390m)',
+  find + '"Wick rejection" where weekday(nyse_regular) = closed and not session_tail(nyse_regular,last:210m)',
   find + '"Wick rejection" where completed_trend(frame:15m) = flat or not (weekday(nyse_regular) != fri)'
 ];
 for (const entry of CANDLE_PATTERNS.patterns) queries.push(find + JSON.stringify(entry.ja));
@@ -117,11 +117,11 @@ for (const text of queries) {
 }
 assert.equal((await post(queries[0],'changed')).result.kind,'pins');
 assert.equal((await post('on BTCUSDT 15m find value_area_reclaim() measure close_return(after:1h)')).result.kind,'capability');
-const definition = e.extensions.find(x => x.version === 2).artifact;
-const text = JSON.stringify({...definition, version: 3});
+const definition = e.extensions.find(x => x.version === 4).artifact;
+const text = JSON.stringify({...definition, version: 5});
 const sha256 = createHash('sha256').update(text).digest('hex');
-const localQuery = find + '"Wick rejection" where quiet_friday_close_v3(last: 1h, width_max: 6%)';
-const original = await post(localQuery.replace('_v3', '_v2'));
+const localQuery = find + '"Wick rejection" where quiet_friday_close_v5(last: 1h, width_max: 6%)';
+const original = await post(localQuery.replace('_v5', '_v4'));
 const installed = await post(localQuery, e.digest, [{text,sha256}]);
 assert.equal(installed.status,200,installed.result.error);
 assert.deepEqual(installed.result.anchors,original.result.anchors);

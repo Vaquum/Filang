@@ -48,10 +48,10 @@ async function boot() {
     'def-dialog', 'def-title', 'def-body', 'tab-text', 'tab-guided', 'panel-text', 'panel-guided', 'resolution', 'chart-mode', 'load-error', 'example-note']) el[id] = $(id);
   if (location.protocol === 'file:') { el['load-error'].hidden = false; return; }
   try {
-    const [csv, prov, ses] = await Promise.all([fetchBytes(DATA_FILES.bars), fetchBytes(DATA_FILES.provenance), fetchBytes(DATA_FILES.sessions)]);
+    const [csv, prov, ses, pin] = await Promise.all([fetchBytes(DATA_FILES.bars), fetchBytes(DATA_FILES.provenance), fetchBytes(DATA_FILES.sessions), fetchBytes(DATA_FILES.calendarPin)]);
     const exts = [];
     for (const f of EXTENSION_FILES) { try { exts.push({ file: f, bytes: await fetchBytes(f) }); } catch (e) { console.warn(e); } }
-    S.E = buildEnvironment({ csvBytes: csv, provenanceBytes: prov, sessionsBytes: ses, extensions: exts });
+    S.E = buildEnvironment({ csvBytes: csv, provenanceBytes: prov, sessionsBytes: ses, calendarPinBytes: pin, extensions: exts });
     try {
       if (globalThis.localStorage) loadInstalled(S.E);
     } catch (error) {

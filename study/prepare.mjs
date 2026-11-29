@@ -1,4 +1,5 @@
-// Install the existing, immutable recording and Composer tapes outside source control.
+// Install the existing, immutable recording and Composer tapes, and the published NYSE sessions at the revision
+// study/market-calendar.json pins, outside source control.
 import { createHash } from 'node:crypto';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
@@ -15,5 +16,12 @@ const assets = await Promise.all(paths.map(async (name) => {
   return [name.split('/').at(-1),bytes];
 }));
 await mkdir(DATA,{recursive:true});
+const calendar = JSON.parse(await readFile(resolve(STUDY,'market-calendar.json'),'utf8'));
+const answer = await fetch(`https://huggingface.co/datasets/${calendar.dataset}/resolve/${calendar.revision}/${calendar.file}`);
+if (!answer.ok) throw Error(`${calendar.dataset} answered ${answer.status} for ${calendar.file}.`);
+const sessions = Buffer.from(await answer.arrayBuffer());
+if (sessions.length !== calendar.bytes || createHash('sha256').update(sessions).digest('hex') !== calendar.sha256)
+  throw Error(`${calendar.file} differs from the file ${calendar.dataset}@${calendar.revision} pins.`);
+assets.push([calendar.file,sessions]);
 await Promise.all(assets.map(([name,bytes]) => writeFile(resolve(DATA,name),bytes)));
-console.log('Installed the verified study recording in ' + DATA);
+console.log('Installed the verified study recording and published NYSE sessions in ' + DATA);

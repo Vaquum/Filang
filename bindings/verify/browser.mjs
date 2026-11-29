@@ -100,9 +100,12 @@ async function verify() {
     if (!(await worker.ask("studyTerms")).terms.some(term => term.name === "close_return")) {
       throw new Error("missing outcome term");
     }
-    await worker.ask("setCalendar");
+    // One session as the engine's table text: a fixture of the session clock, not a calendar.
+    const day = Date.parse("2025-03-28T04:00:00Z");
+    await worker.ask("setCalendar", `${day}\t${day + 86_400_000}\n${day}\t${Date.parse("2025-03-28T20:00:00Z")}\tfri\n`,
+      {table: "fixture.one-session"});
     equal((await worker.ask("sessionClock", Date.parse("2025-03-28T19:30:00Z"))).text,
-      "FRI 15:30 EDT", "pinned NY clock");
+      "FRI 15:30 EDT", "NY clock from the given table");
     equal((await worker.ask("distance", shape, shape)).half_flips, 0, "zero comparison radius");
     const revised = await worker.ask("encodeDrawing", {...packet, dimensions: ["volume:0,1", "delta:0,2/1"]});
     const expected = shape + "|volume:0,1|delta:0,2/1";
