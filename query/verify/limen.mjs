@@ -22,7 +22,7 @@ const OPENS = Date.parse('2025-01-01T00:00:00Z');
 const handoff = (text, windowStart = OPENS) => {
   const d = engine.describeStudy(text);
   const groupKeys = d.ast.group ? engine.studyRows(text, { candidate: 0, limit: 1 }).group_labels.map((g) => g.key) : [];
-  return limenSfd({ ast: d.ast, candidates: d.candidates, groupKeys, windowStart });
+  return limenSfd({ ast: d.ast, candidatesOf: (question) => engine.describeStudy(question).candidates, groupKeys, windowStart });
 };
 // The questions of the file, read back from its `question:` list of block scalars.
 const questionsOf = (yaml) => {
@@ -49,6 +49,26 @@ assert.equal(field(one.yaml, 'fee_bps', 6), '5'); assert.equal(field(one.yaml, '
 assert.match(one.yaml, /\n {10}definition: '\{question\}'\n {10}candidate: '\{candidate\}'\n {10}hold_bars: '\{hold_bars\}'\n/);
 assert.ok(!one.yaml.includes('measure'), 'the outcome horizons become holds, not part of the question');
 ok('a question goes in as written, its choices are the candidates Limen sweeps, and its horizons become 4- and 16-bar holds');
+
+// A choice only a horizon reads is a hold Limen sweeps, not a candidate: the file's candidates are those of the text
+// Limen gets, and a binding only `measure` read leaves with it.
+const sweeps = [
+  ['on BTCUSDT 15m\nfind hammer\nmeasure close_return(after: {1h | 4h})', 2, [0], [4, 16], 'on BTCUSDT 15m\nfind hammer'],
+  ['on BTCUSDT 15m\nlet h = {1h | 4h}\nfind hammer\nmeasure close_return(after: h)', 2, [0], [4, 16], 'on BTCUSDT 15m\nfind hammer'],
+  ['on BTCUSDT 15m\nlet h = 4h\nfind hammer\nmeasure close_return(after: h)', 1, [0], [16], 'on BTCUSDT 15m\nfind hammer'],
+  ['on BTCUSDT 15m\nlet w = {4h | 12h}\nfind hammer\nwhere range_multiple(over: w, min: 1.5)\nmeasure close_return(after: w)', 2, [0, 1], [16, 48],
+    'on BTCUSDT 15m\nlet w = {4h | 12h}\nfind hammer\nwhere range_multiple(over: w, min: 1.5)'],
+];
+for (const [text, asked, candidates, holds, question] of sweeps) {
+  assert.equal(engine.describeStudy(text).candidates.length, asked, text);
+  const sfd = handoff(text);
+  assert.deepEqual(sfd.plan.questions, [question], text);
+  assert.equal(field(sfd.yaml, 'candidate', 4), `[${candidates.join(', ')}]`, text);
+  assert.deepEqual(sfd.plan.holds, holds, text);
+  assert.equal(sfd.plan.rounds, candidates.length * holds.length, text);
+  assert.equal(engine.describeStudy(question).candidates.length, candidates.length, text);
+}
+ok('a horizon choice or a horizon bound by let becomes holds, and the candidates are those of the question Limen gets');
 
 // ---------------------------------------------------------------- group by becomes one question per group
 

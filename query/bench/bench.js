@@ -986,7 +986,7 @@ function renderDrawer() {
     try {
       const d = engine.describeStudy(man.query);
       const groupKeys = d.ast.group ? engine.studyRows(man.query, { candidate: 0, limit: 1 }).group_labels.map((g) => g.key) : [];
-      sfd = limenSfd({ ast: d.ast, candidates: d.candidates, groupKeys, windowStart: rec().t0 });
+      sfd = limenSfd({ ast: d.ast, candidatesOf: (text) => engine.describeStudy(text).candidates, groupKeys, windowStart: rec().t0 });
     } catch (e) { refused = e.message; }
     if (!sfd) { mount(el, head('Limen', `No Single-File Decoder for this question: ${refused}`), body); return; }
     const p = sfd.plan; const s = p.splits;

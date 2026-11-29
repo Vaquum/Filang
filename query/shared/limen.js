@@ -44,7 +44,11 @@ export function splitDates(first, windowStart) {
   return { train_start: first, train_end: at(0.6), val_start: at(0.6), val_end: at(0.8), test_start: at(0.8), test_end: day(end) };
 }
 
-const durations = (value) => (value?.k === 'dur' ? [value.ms] : ['vec', 'choices'].includes(value?.k) ? value.items.flatMap(durations) : []);
+// The horizons a `measure` argument names: a duration, a list or choice of them, or a `let` binding of one.
+const durations = (value, lets) => (value?.k === 'dur' ? [value.ms]
+  : ['vec', 'choices'].includes(value?.k) ? value.items.flatMap((item) => durations(item, lets))
+    : value?.k === 'id' && lets.has(value.name) ? durations(lets.get(value.name), new Map()) : []);
+const uses = (text, name) => new RegExp(`(^|[^\\w])${name}([^\\w]|$)`).test(text);
 
 function name(texts) {
   let hash = 0x811c9dc5;
@@ -57,23 +61,33 @@ const block = (text, indent) => '|-\n' + text.split('\n').map((line) => ' '.repe
 
 /**
  * The Single-File Decoder for a question, as { yaml, plan }.
- * `ast` and `candidates` are the engine's description of the question, `groupKeys` the keys of its `group by` groups,
- * `windowStart` the open time of the bench window's first bar, and `definitions` the texts of definitions it calls.
+ * `ast` is the engine's syntax tree of the question, `candidatesOf(text)` the engine's candidates for a question text,
+ * `groupKeys` the keys of its `group by` groups, `windowStart` the open time of the bench window's first bar, and
+ * `definitions` the texts of definitions it calls. Limen is given the question without its `group by` and `measure`,
+ * so its candidates are counted again on the text Limen gets: a choice that only a horizon used is a hold, not a candidate.
  */
-export function limenSfd({ ast, candidates, groupKeys = [], windowStart, definitions = [] }) {
+export function limenSfd({ ast, candidatesOf, groupKeys = [], windowStart, definitions = [] }) {
   const barMs = ast.on.bar.ms;
   const seconds = barMs / 1000;
   if (ast.on.instrument.name !== 'BTCUSDT') throw new HandoffError(`Limen reads BTCUSDT; the question is on ${ast.on.instrument.name}`);
   const data = KLINES[seconds];
   if (!data) throw new HandoffError(`Limen has no BTCUSDT klines at ${ast.on.bar.text}`);
-  const head = [`on ${ast.on.instrument.name} ${ast.on.bar.text}`, ...ast.lets.map((l) => `let ${l.name} = ${l.value.text}`),
+  // A binding the question keeps reading stays; one that only a horizon read goes with the `measure` line.
+  const kept = [ast.find.text, ...ast.wheres.map((w) => w.text), ast.group?.text ?? ''].join('\n');
+  const lets = ast.lets.filter((l) => uses(kept, l.name));
+  const head = [`on ${ast.on.instrument.name} ${ast.on.bar.text}`, ...lets.map((l) => `let ${l.name} = ${l.value.text}`),
     `find ${ast.find.text}`, ...ast.wheres.map((w) => `where ${w.text}`)];
   const questions = ast.group ? groupWheres(ast.group.text, groupKeys).map((w) => [...head, `where ${w}`].join('\n')) : [head.join('\n')];
   if (!questions.length) throw new HandoffError(`group by ${ast.group.text} has no groups to sweep`);
-  const horizons = [...new Set(ast.measures.flatMap((m) => m.args.flatMap((a) => durations(a.value))))].sort((a, b) => a - b);
+  const bound = new Map(ast.lets.map((l) => [l.name, l.value]));
+  const horizons = [...new Set(ast.measures.flatMap((m) => m.args.flatMap((a) => durations(a.value, bound))))].sort((a, b) => a - b);
+  if (ast.measures.length && !horizons.length) throw new HandoffError(`no horizon could be read from ${ast.measures.map((m) => m.text).join(', ')}`);
   const late = horizons.find((ms) => ms % barMs);
   if (late !== undefined) throw new HandoffError(`the horizon ${late / 60_000}m is not a whole number of ${ast.on.bar.text} bars`);
   const holds = horizons.length ? horizons.map((ms) => ms / barMs) : [1];
+  const candidates = candidatesOf(questions[0]);
+  const differing = questions.find((text) => candidatesOf(text).length !== candidates.length);
+  if (differing !== undefined) throw new HandoffError('the groups of the question have different candidates');
   const splits = splitDates(FIRST_DAY[seconds], windowStart);
   const runs = candidates.length;
   const rounds = questions.length * runs * holds.length;
