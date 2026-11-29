@@ -31,7 +31,7 @@ const engine = await FilangEngine.create(await readFile(
 ));
 const csv = assets.get("recorded-bars.csv");
 engine.loadCsv(csv.toString("utf8"), bundle.rec.barMs);
-engine.setCalendar();
+engine.setCalendar(bundle.cal.engineTable(), {table: bundle.cal.id});
 
 const presets = PRESETS.map(preset => preset.text);
 const starting = fromText(presets[3]).model;
@@ -55,11 +55,11 @@ const reclaim = head + "breach_reclaim(prior_high(over: 4h), within_min: 1, with
   "\nwhere candle_relation(price(high), is: below, right: price(low))" +
   "\nmeasure close_return(after: [1h, 4h])";
 const receipts = [...presets, ...suggestions, ...extra];
-const definition = bundle.extensions.find(entry => entry.version === 2);
+const definition = bundle.extensions.find(entry => entry.version === 4);
 if (!process.argv[2]) {
   engine.installDefinition(definition.text, definition.sha256);
   receipts.push(reclaim,
-    head + '"Wick rejection" where quiet_friday_close_v2(last: 1h)',
+    head + '"Wick rejection" where quiet_friday_close_v4(last: 1h)',
     head + 'カラカサ or engulfing measure close_return(after: [1h, 4h])');
 }
 for (const question of receipts) {
@@ -156,8 +156,9 @@ assert.match(facts.where_why[0], /0\.25%/);
 assert.match(facts.where_why[1], /50%/);
 assert.match(facts.where_why[2], /preceding 24h median/);
 assert.match(facts.where_why[3], /New York date 2025-03-24/);
-const unknownDay = engine.studyClose(explain, bundle.rec.closeTime(0));
-assert.match(unknownDay.where_why[3], /New York dates 2025-01-01 … 2025-06-01/);
+// The first close falls on New York's 31 December 2024, which the published sessions cover.
+const firstDay = engine.studyClose(explain, bundle.rec.closeTime(0));
+assert.match(firstDay.where_why[3], /New York date 2024-12-31 is a nyse_regular session/);
 assert.ok(engine.studyClose(head + "hammer", t).event_why.includes(engine.catalogue().patterns
   .find(pattern => pattern.id === "hammer").rule));
 const heldQuestion = head + relation + "\nwhere held(quiet_range(width_max: 2.5%), for: 48h)";

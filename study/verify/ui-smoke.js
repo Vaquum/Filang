@@ -174,7 +174,8 @@ await step('row selection, chart context and the changes view', () => {
   expect(text('rows').includes('added'), 'changes view lists added rows');
   button($('rows'), 'All events').dispatch('click');
   expect(text('rows').includes('page 1 of'), 'pagination in the all-events view');
-  expect(text('rows').includes('excluded by where #1 (unknown)') && text('rows').includes('excluded by where #1 (false)'), 'exclusions with their Kleene value');
+  // The published sessions decide every event, so the first page shows exclusions that are false, none unknown.
+  expect(text('rows').includes('excluded by where #1 (false)') && !text('rows').includes('excluded by where #1 (unknown)'), 'exclusions with their Kleene value');
   expect(!text('rows').includes('kept'), 'excluded rows are not labelled kept');
   button($('rows'), 'next').dispatch('click');
   expect(text('rows').includes('page 2 of'), 'next page');
@@ -236,7 +237,7 @@ await step('definition dialogs: named preset, coverage table, extension conforma
   specBtn('quiet_range@1').dispatch('click');
   expect(dlg.open && text('def-body').includes('Choice of width_max') && text('def-body').includes('(chosen)'), 'coverage section');
   closeBtn.dispatch('click');
-  specBtn('quiet_friday_close@1').dispatch('click');
+  specBtn('quiet_friday_close_v3@3').dispatch('click');
   const conf = /Conformance on recorded bars: (\d+)\/(\d+) pass/.exec(text('def-body'));
   expect(conf && conf[1] === conf[2] && Number(conf[2]) >= 10, `conformance: ${conf ? conf[0] : text('def-body').slice(0, 300)}`);
   specBtn('value_area_reclaim@0').dispatch('click');

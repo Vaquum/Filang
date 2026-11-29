@@ -19,10 +19,10 @@ const { runAnalysis } = await import('../../study/src/engine.js');
 
 // Both engines are asked with one session table: the reference engine's own, handed to the bench as its server would.
 const old = loadEnvironment();
-const sessions = [[old.cal.covStart, old.cal.covEnd], ...old.cal.sessions.map((s) => [s.dayStart, s.close, s.weekday])].map((row) => row.join('\t')).join('\n') + '\n';
+const sessions = old.cal.engineTable();
 const site = globalThis.fetch;
 globalThis.fetch = (input, init) => (String(input) === '/calendar/nyse'
-  ? Promise.resolve(Response.json({ table: old.cal.id, tsv: sessions, provenance: { source: 'study/nyse-sessions.json' } }))
+  ? Promise.resolve(Response.json({ table: old.cal.id, tsv: sessions, provenance: { source: old.cal.sources[0] } }))
   : site(input, init));
 const recording = await load();
 const R = rec();

@@ -25,10 +25,10 @@ assert.equal(all.columns.length, 0);
 assert.equal(all.matches.length, 324);
 assert.equal(ratio.matches.length, 2077);
 assert.equal(all.matches.filter((r) => ratio.rowsBySlot.has(r.i)).length, 49);
-const context = 'where quiet_friday_close(last: {30m | 1h})\nmeasure close_return(after: [1h, 4h])';
+const context = 'where quiet_friday_close_v3(last: {30m | 1h})\nmeasure close_return(after: [1h, 4h])';
 for (const [find, n] of [[wick, [2, 4]], [exact, [0, 1]]]) {
   const run1 = run(find, context);
-  assert.deepEqual(run1.manifest.pins.extensions.map((x) => x.id), ['quiet_friday_close@1']);
+  assert.deepEqual(run1.manifest.pins.extensions.map((x) => x.id), ['quiet_friday_close@3']);
   run1.results.forEach((r,k) => {
     const p = r.populations, eligible = [10, 20][k];
     assert.equal(p.matching.count, n[k]);
@@ -38,9 +38,9 @@ for (const [find, n] of [[wick, [2, 4]], [exact, [0, 1]]]) {
     assert.equal(p.eligible.sessionCount, 5);
     assert.equal(p.eligible.summary[0].observed, eligible);
     assert.deepEqual(p.matching.rows.map((x) => x.i), r.matches.map((x) => x.i));
-    assert.ok(p.unknownContextCount > 0);
-    assert.equal(p.unknownContextCount,p.unknownContextAnchors.length);
-    assert.ok(p.unknownContextAnchors.includes(e.rec.closeTime(0)));
+    // The published sessions cover every close, so no close is left with an undecided context.
+    assert.equal(p.unknownContextCount, 0);
+    assert.deepEqual(p.unknownContextAnchors, []);
   });
 }
 for (const oriented of [true,false]) {
@@ -137,9 +137,9 @@ for (const malformed of ['g1:u:', 'g1:o:0,1,2,2,z','g1:u:0,1,3,3','g1:o:0,1,1,2,
   assert.throws(() => parseG1(malformed));
   assert.equal(analyze('on BTCUSDT 15m find exact_g1(' + JSON.stringify(malformed) + ')',e.env).ok,false);
 }
-const v2run=run(wick,context.replace('quiet_friday_close(', 'quiet_friday_close_v2('));
+const v2run=run(wick,context.replace('quiet_friday_close_v3(', 'quiet_friday_close_v4('));
 assert.deepEqual(v2run.results.map(r=>r.matches.length),[0,0]);
-assert.deepEqual(v2run.manifest.pins.extensions.map(x=>x.id), ['quiet_friday_close@2']);
+assert.deepEqual(v2run.manifest.pins.extensions.map(x=>x.id), ['quiet_friday_close@4']);
 assert.ok(v2run.manifest.pins.definitions.includes('range_contained@1'));
 assert.deepEqual(run(wick).manifest.pins.extensions,[]);
 for (const ext of e.extensions) {
@@ -149,8 +149,8 @@ for (const ext of e.extensions) {
 const art=e.extensions[1].artifact;
 assert.equal(registerExtension(new Registry(),{...art,depends:art.depends.slice(1)},e.env).ok,false);
 assert.equal(registerExtension(e.registry,art,e.env).ok,false);
-const corrupted = { ...art, version: 3, conformance: [{ anchor: '2025-03-28T19:30:00Z', args: {}, expect: 'true' }] };
+const corrupted = { ...art, version: 5, conformance: [{ anchor: '2025-03-28T19:30:00Z', args: {}, expect: 'true' }] };
 const refused = installExtension(e, { file: 'agent-v3', bytes: new TextEncoder().encode(JSON.stringify(corrupted)) });
 assert.equal(refused.ok,false);
-assert.ok(!e.registry.get('quiet_friday_close_v3'));
+assert.ok(!e.registry.get('quiet_friday_close_v5'));
 console.log('Passed exact and chained G1, the windows shared with Composer, query-only runs, both extension versions, conformance, gap handling and recorded comparison populations.');

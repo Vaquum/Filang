@@ -10,6 +10,7 @@ import { runAnalysis, runCandidate, compileBool, compileColumn, compileCat, T, F
 import { compareResults } from '../src/diff.js';
 import { EXAMPLES, exampleById } from '../src/examples.js';
 import { sha256Hex, parseRecording, isoUTCFull } from '../src/data.js';
+import { DATA_FILES } from '../src/boot.js';
 import { parseCents, ratFromText, ratToDecimalText, ratToPercentText } from '../src/num.js';
 import { runConformance, evaluateConditionText } from '../src/conformance.js';
 import { quietCoverage } from '../src/coverage.js';
@@ -18,7 +19,7 @@ import { Registry } from '../src/registry.js';
 
 const SUPPLIED_SHA256 = {
   'recorded-bars.csv': '21df2ed15f787479b3e871be0048b5721cd18e7e085881e4175975c8d056889a',
-  'nyse-sessions.json': '363823f32c9460349619877ae92b148e3b25ea4b05f109e1d28fe56ef43f9d97',
+  'nyse_sessions.json': 'ee683cff75a496ff0eeebcff24a8bb465f0bebcceae1acd8d9e7f87b51dca53b',
   'data-provenance.json': '5725646307fafc88a87a06c75bc2382f10ad6402114603db0d206c3b322720a0',
 };
 
@@ -78,18 +79,22 @@ test('recording loads as a complete 15m UTC grid with exact cents', () => {
   eq(rec.ohlcText(0), { open: '93576.0', high: '93702.15', low: '93489.03', close: '93656.18', volume: '175.85673' }, 'first row text kept verbatim');
   eq([rec.O[0], rec.H[0], rec.L[0], rec.C[0]], [9357600, 9370215, 9348903, 9365618], 'first row cents');
 });
-test('pinned calendar: 102 sessions, 6h30m each, EST/EDT from the table; cross-checked with Intl', () => {
-  eq(cal.sessions.length, 102, 'sessions');
-  eq(cal.shortestSessionMs, 6.5 * 3600000, 'shortest session');
+test('published calendar: 2,008 sessions, 09:30 to 16:00 or an early 13:00, EST/EDT from the table; cross-checked with Intl', () => {
+  const published = JSON.parse(new TextDecoder().decode(readBytes(DATA_FILES.sessions)));
+  const early = new Set(published.records.filter((r) => r.kind === 'early_close').map((r) => r.date));
+  eq(cal.id, `vaquum.market_calendar.${JSON.parse(new TextDecoder().decode(readBytes(DATA_FILES.calendarPin))).revision}`, 'table id is the dataset and its revision');
+  eq(cal.sessions.length, 2008, 'sessions');
+  eq(early.size, 15, 'early closes');
+  eq(cal.shortestSessionMs, 3.5 * 3600000, 'shortest session (an early close)');
   eq(cal.offsets.map((o) => cal.tzLabel(o)), ['EST', 'EDT'], 'offsets');
-  eq(isoUTCFull(cal.covStart), '2025-01-01T05:00:00Z', 'coverage start (New York midnight)');
-  eq(isoUTCFull(cal.covEnd), '2025-06-01T04:00:00Z', 'coverage end');
+  eq(isoUTCFull(cal.covStart), '2021-01-01T05:00:00Z', 'coverage start (New York midnight)');
+  eq(isoUTCFull(cal.covEnd), '2029-01-01T05:00:00Z', 'coverage end');
   let checked = 0;
   try {
     const f = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
-    for (const s of cal.sessions) { eq([f.format(new Date(s.open)), f.format(new Date(s.close))], ['09:30', '16:00'], `${s.date} local open/close`); checked++; }
+    for (const s of cal.sessions) { eq([f.format(new Date(s.open)), f.format(new Date(s.close))], ['09:30', early.has(s.date) ? '13:00' : '16:00'], `${s.date} local open/close`); checked++; }
   } catch (e) { console.log('    (Intl time-zone data unavailable; skipped the cross-check)'); }
-  ok(checked === 0 || checked === 102, 'Intl cross-check count');
+  ok(checked === 0 || checked === 2008, 'Intl cross-check count');
   eq(cal.dayAt(Date.parse('2025-03-07T20:00:00Z')).s.offsetMs, 5 * 3600000, 'before DST');
   eq(cal.dayAt(Date.parse('2025-03-10T20:00:00Z')).s.offsetMs, 4 * 3600000, 'after DST');
 });
@@ -246,16 +251,17 @@ test('30–60 minute band = 1h tail and not 30m tail → only 15:15 and 15:30 cl
   eq(trues, ['2025-03-28T19:15:00Z', '2025-03-28T19:30:00Z'], 'band anchors on 2025-03-28');
   ok(day > 0, 'date');
 });
-test('known closed dates are false; outside calendar coverage is unknown', () => {
+test('known closed dates are false; a date in coverage is decided; outside coverage is unknown', () => {
   eq(KNAME[cond('weekday(nyse_regular) = closed', '2025-04-18T19:30:00Z').v], 'true', 'Good Friday is closed');
   eq(KNAME[cond('session_tail(nyse_regular, last: 1h)', '2025-04-18T19:30:00Z').v], 'false', 'no tail on a closed date');
   eq(KNAME[cond('weekday(nyse_regular) = closed', '2025-01-09T20:00:00Z').v], 'true', 'National Day of Mourning (Thursday) closed');
-  eq(KNAME[cond('weekday(nyse_regular) = fri', '2025-01-01T00:15:00Z').v], 'unknown', 'New York 2024-12-31 is outside coverage');
-  eq(KNAME[cond('session_tail(nyse_regular, last: 30m)', '2025-01-01T00:15:00Z').v], 'unknown', 'tail outside coverage');
+  eq(KNAME[cond('weekday(nyse_regular) = fri', '2025-01-01T00:15:00Z').v], 'false', 'New York 2024-12-31 is a Tuesday session');
+  eq(KNAME[cond('session_tail(nyse_regular, last: 30m)', '2025-01-01T00:15:00Z').v], 'false', '19:15 New York time is after that session');
+  eq(cal.dayAt(Date.parse('2020-12-31T15:00:00Z')).kind, 'uncovered', 'a New York date before coverage is not covered');
   eq(KNAME[cond('weekday(nyse_regular) = closed', '2025-01-01T05:00:00Z').v], 'true', 'New Year’s Day (covered) is closed');
   eq(KNAME[cond('weekday(nyse_regular) = fri', '2025-01-03T21:00:00Z').v], 'true', 'stored weekday');
   const r = run(exampleById('practice').text).r.results[0];
-  eq(r.clauseStats[0].U, 1, 'exactly one real event is unknown for weekday (before 2025-01-01T05:00Z)');
+  eq(r.clauseStats[0].U, 0, 'no real event is unknown for weekday: the published sessions cover the recording');
 });
 
 console.log('\nheld: uninterrupted grid samples, warmup and Kleene');
@@ -415,15 +421,13 @@ test('transfer: buckets partition the matches; the up bucket equals the filter r
   }
   eq(g.map((x) => x.groups.map((b) => [b.key, b.count])), [[['up', 358], ['down', 103], ['flat', 0]], [['up', 214], ['down', 47], ['flat', 0]]], 'bucket counts');
 });
-test('real data: an unknown bucket appears (calendar coverage) and still partitions the population', () => {
+test('real data: the published sessions decide every event, and the weekday buckets partition the population', () => {
   const r = run('on BTCUSDT 15m\nfind "Wick rejection"\ngroup by weekday(nyse_regular)\nmeasure close_return(after: [1h, 4h])').r.results[0];
-  const unk = r.groups.find((b) => b.key === 'unknown');
-  ok(unk && unk.count === 1, 'one unknown (New York date 2024-12-31 is outside coverage)');
-  ok(unk && unk.rows.every((x) => x.t < cal.covStart), 'unknown only before calendar coverage starts');
+  ok(!r.groups.some((b) => b.key === 'unknown'), 'no unknown bucket: every event lies inside calendar coverage');
   eq(r.groups.reduce((a, b) => a + b.count, 0), r.matches.length, 'Σ buckets = matches');
   eq(r.matches.length, 2077, 'grouping keeps every event');
   const f = run('on BTCUSDT 15m\nfind "Wick rejection"\nwhere weekday(nyse_regular) = fri\nmeasure close_return(after: [1h, 4h])').r.results[0];
-  eq(f.clauseStats[0].U, unk.count, 'the filter sees the same unknown and drops it (only true passes)');
+  eq(f.clauseStats[0].U, 0, 'the filter sees no unknown');
   eq(f.matches.map((m) => m.id), r.groups.find((b) => b.key === 'fri').rows.map((m) => m.id), 'fri bucket = fri filter');
 });
 test('fixture: a gap inside an event’s 4h frame bar gives an unknown trend bucket (no fallback)', () => {
@@ -451,7 +455,7 @@ test('named definition, typed call and ratio spellings share one occurrence iden
   ok(practice.results[1].matches.some((m) => m.id === st), 'identity is independent of where clauses and horizons');
 });
 test('no post-anchor data: conditions evaluate identically on a recording truncated at the anchor', () => {
-  const texts = ['weekday(nyse_regular) = fri', 'session_tail(nyse_regular, last: 1h)', 'held("Quiet range", for: 48h)', 'completed_trend(frame: 4h) = up', 'range_contained(over: 52h, width_max: 6%)', 'quiet_friday_close(width_max: 3%)', '"Wick rejection"', 'channel_breakout(over: 12h)'];
+  const texts = ['weekday(nyse_regular) = fri', 'session_tail(nyse_regular, last: 1h)', 'held("Quiet range", for: 48h)', 'completed_trend(frame: 4h) = up', 'range_contained(over: 52h, width_max: 6%)', 'quiet_friday_close_v3(width_max: 3%)', '"Wick rejection"', 'channel_breakout(over: 12h)'];
   const anchors = [...practice.results[1].matches.map((m) => m.i), at('2025-01-03T04:00:00Z'), at('2025-05-02T19:15:00Z'), at('2025-03-09T07:00:00Z')];
   for (const i of anchors) {
     const tr = rec.truncatedAfter(i);
@@ -480,19 +484,22 @@ test('fixed-point thresholds are exact and inclusive (synthetic boundary fixture
 });
 
 console.log('\nExtension artifact (agent-authored composition)');
-test('quiet_friday_close@1 registers from its artifact and passes its recorded conformance cases', () => {
-  const x = E.extensions.find((e) => e.file.endsWith('quiet_friday_close.v1.json'));
+test('quiet_friday_close@3 registers from its artifact and passes its recorded conformance cases', () => {
+  const x = E.extensions.find((e) => e.file.endsWith('quiet_friday_close.v3.json'));
   ok(x && x.ok, `registered (${x && x.errors.join('; ')})`);
   const res = runConformance(E, x.def);
   eq(res.length, 11, 'cases');
   for (const r of res) ok(r.pass, `${r.anchor} ${r.call}: expected ${r.expect}, engine ${r.got} (${r.why})`);
-  ok(res.some((r) => r.expect === 'true') && res.some((r) => r.expect === 'false') && res.some((r) => r.expect === 'unknown'), 'positive, negative and unknown examples');
+  ok(res.some((r) => r.expect === 'true') && res.some((r) => r.expect === 'false'), 'positive and negative examples');
+  // Under the published sessions no close of the recording is unknown for it: the five-month table's coverage was the
+  // only source of unknown here. Outside coverage it is unknown, as its missing-data rule says.
+  ok(practice.results.every((x) => x.clauseStats.every((c) => c.U === 0)), 'no unknown close in the practice study');
 });
 test('the composition equals its expansion, and replay pins are enforced', () => {
   const ext = run(exampleById('extension').text).r.results.map((x) => x.matches.map((m) => m.id));
   const st = run(exampleById('starter').text).r.results.map((x) => x.matches.map((m) => m.id));
-  eq(ext, st, 'quiet_friday_close(last: {30m | 1h}) with its defaults ≡ the starter’s two candidates');
-  const art = JSON.parse(new TextDecoder().decode(readBytes('extensions/quiet_friday_close.v1.json')));
+  eq(ext, st, 'quiet_friday_close_v3(last: {30m | 1h}) with its defaults ≡ the starter’s two candidates');
+  const art = JSON.parse(new TextDecoder().decode(readBytes('extensions/quiet_friday_close.v3.json')));
   const bad1 = registerExtension(new Registry(), { ...art, depends: [{ name: 'held', version: 2 }] }, env);
   ok(!bad1.ok && bad1.errors[0].includes('held@2'), 'a dependency version mismatch is rejected');
   const bad2 = registerExtension(new Registry(), { ...art, body: 'session_tail(nyse_regular, last: {30m | 1h})' }, env);
@@ -532,7 +539,7 @@ test('completions come from registry signatures', () => {
   eq(lbl('on BTCUSDT 15m\nfind "Wick rejection"\nwhere session_tail(nyse_regular, '), ['last:'], 'positional used → only last:');
   ok(lbl('on BTCUSDT 15m\nfind ').includes('"Wick rejection"'), 'events after find');
   eq(lbl('on BTCUSDT 15m\nfind "Wick rejection"\nwhere weekday(nyse_regular) = '), ['mon', 'tue', 'wed', 'thu', 'fri', 'closed'], 'enum values');
-  ok(lbl('on BTCUSDT 15m\nfind "Wick rejection"\nwhere ').includes('quiet_friday_close'), 'extension appears automatically');
+  ok(lbl('on BTCUSDT 15m\nfind "Wick rejection"\nwhere ').includes('quiet_friday_close_v3'), 'extension appears automatically');
   ok(lbl('on BTCUSDT 15m\nfind "Wick rejection"\nwhere ses').join() === 'session_tail', 'prefix filter');
   ok(lbl('on BTCUSDT 15m\nfind "Wick rejection"\nmeasure close_return(after: ').includes('[1h, 4h]'), 'list param offers a vector');
 });

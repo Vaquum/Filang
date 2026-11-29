@@ -85,9 +85,9 @@ measure close_return(after: [1h, 4h])`,
     title: 'Extension: Quiet Friday close (v1)',
     text: `on BTCUSDT 15m
 find "Wick rejection"
-where quiet_friday_close(last: {30m | 1h})
+where quiet_friday_close_v3(last: {30m | 1h})
 measure close_return(after: [1h, 4h])`,
-    note: 'An agent-authored, versioned composition loaded from extensions/quiet_friday_close.v1.json. Its typed parameters (last, quiet_for, width_max) come from its signature, and with its defaults its matches equal the starter’s candidates.',
+    note: 'An agent-authored, versioned composition loaded from extensions/quiet_friday_close.v3.json. Its typed parameters (last, quiet_for, width_max) come from its signature, and with its defaults its matches equal the starter’s candidates.',
   },
   {
     id: 'contain',

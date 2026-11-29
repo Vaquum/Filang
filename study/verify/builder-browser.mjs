@@ -105,9 +105,10 @@ try {
   assert.match(await query(), /let span/);
   await page.getByText('Agent definitions', { exact: true }).click();
   const artifact = JSON.parse(
-    await readFile(new URL('../extensions/quiet_friday_close.v1.json', import.meta.url), 'utf8'),
+    await readFile(new URL('../extensions/quiet_friday_close.v3.json', import.meta.url), 'utf8'),
   );
   artifact.id = 'builder_condition';
+  artifact.version = 1;
   artifact.title = 'Custom closing window';
   await page
     .locator('#installations input[type=file]')

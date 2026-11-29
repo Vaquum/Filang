@@ -7,7 +7,7 @@ import { runAnalysis } from '../src/engine.js';
 import { evaluateConditionText } from '../src/conformance.js';
 
 const bundle = loadEnvironment();
-const orig = bundle.extensions.find((r) => r.def.version === 2).artifact;
+const orig = bundle.extensions.find((r) => r.def.version === 4).artifact;
 function source(artifact) {
   const text = JSON.stringify(artifact);
   return { file: artifact.id + '.json', text, sha256: sha256Hex(new TextEncoder().encode(text)) };

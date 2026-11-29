@@ -26,7 +26,10 @@ sets a different local origin. `FILANG_STUDY_DATA` and `FILANG_STUDY_BIN` select
 a data directory and Filang binary. The prior lab's URLs and saved library work
 with this service on the same origin. The preparation command checks the
 recorded assets against their SHA-256s before installing them under the ignored
-`data/study/` directory. It does not copy code from the prior lab.
+`data/study/` directory, beside the NYSE sessions published as
+[`vaquum/market_calendar`](https://huggingface.co/datasets/vaquum/market_calendar)
+at the revision [`market-calendar.json`](market-calendar.json) pins, checked
+against that pin. It does not copy code from the prior lab.
 
 To rebuild the assets without the original lab, use Limen and Composer
 checkouts containing the commits in [provenance](data-provenance.json) and

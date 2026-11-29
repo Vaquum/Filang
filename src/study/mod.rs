@@ -38,13 +38,18 @@ use std::{
 const PLAN_LIMIT: u64 = 1_048_576;
 const OUTPUT_CELLS: usize = 1_000_000;
 
-pub fn serve(bars: impl AsRef<Path>, calendar: impl AsRef<Path>, interval_ms: i64) -> Result<()> {
+pub fn serve(
+    bars: impl AsRef<Path>,
+    calendar: impl AsRef<Path>,
+    table: &str,
+    interval_ms: i64,
+) -> Result<()> {
     let mut study = Study::new(
         &fs::read_to_string(bars).map_err(io_error)?,
         interval_ms,
         "BTCUSDT",
     )?;
-    study.set_calendar(&fs::read_to_string(calendar).map_err(io_error)?)?;
+    study.set_calendar_named(table, &fs::read_to_string(calendar).map_err(io_error)?)?;
     let mut input = BufReader::new(io::stdin().lock());
     let mut out = BufWriter::new(io::stdout().lock());
     writeln!(out, "{{\"ready\":\"filang-study-source-v1\"}}").map_err(io_error)?;

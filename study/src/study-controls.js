@@ -33,7 +33,7 @@ const horizons = [
 ];
 export const DEFAULT_SOURCE = Date.parse('2025-03-28T19:30:00Z');
 export const FRIDAY =
-  'on BTCUSDT 15m\nfind "Wick rejection"\nwhere quiet_friday_close(last: 1h)\nmeasure close_return(after: [1h, 4h])';
+  'on BTCUSDT 15m\nfind "Wick rejection"\nwhere quiet_friday_close_v3(last: 1h)\nmeasure close_return(after: [1h, 4h])';
 
 export function drawSource(canvas, rec, t) {
   const slot = rec.slotClosingAt(t);
@@ -144,9 +144,9 @@ export function renderControls(el, { analysis, env, candidate, source, composerL
   if (
     ast.wheres.length === 1 &&
     context.k === 'call' &&
-    ['quiet_friday_close', 'quiet_friday_close_v2'].includes(context.name)
+    ['quiet_friday_close_v3', 'quiet_friday_close_v4'].includes(context.name)
   ) {
-    const v2 = context.name.endsWith('_v2');
+    const v2 = context.name.endsWith('_v4');
     const tail = arg(context, 'last');
     when = field(
       'When',
@@ -155,8 +155,8 @@ export function renderControls(el, { analysis, env, candidate, source, composerL
         select(
           'Range definition',
           [
-            ['v1', 'Rolling quiet · v1'],
-            ['v2', 'Whole-range containment · v2'],
+            ['v1', 'Rolling quiet · v3'],
+            ['v2', 'Whole-range containment · v4'],
           ],
           v2 ? 'v2' : 'v1',
           (s) =>
@@ -165,7 +165,7 @@ export function renderControls(el, { analysis, env, candidate, source, composerL
               const last = arg(prev, 'last');
               const width = arg(prev, 'width_max');
               const dur = arg(prev, 'quiet_for') || arg(prev, 'over');
-              const name = s === 'v2' ? 'quiet_friday_close_v2' : 'quiet_friday_close';
+              const name = s === 'v2' ? 'quiet_friday_close_v4' : 'quiet_friday_close_v3';
               q.wheres[0] = expression(
                 name +
                   '(' +

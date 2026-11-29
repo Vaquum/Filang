@@ -9,7 +9,7 @@ RUN pip install --no-cache-dir polars==1.42.1 pyarrow==23.0.1
 ADD https://raw.githubusercontent.com/Vaquum/Limen/383d4accbfa20fe062cd09de83e265886542aa8f/tests/fixtures/spot_15m_20250101_20250531.parquet /work/source.parquet
 ADD https://raw.githubusercontent.com/Vaquum/Composer/133e3017ba9143f7dc255df7218ff7bfe46d9d06/bars.py /work/bars.py
 WORKDIR /work/study
-COPY study/prepare_recording.py study/data-provenance.json study/recording-lock.json ./
+COPY study/prepare_recording.py study/data-provenance.json study/recording-lock.json study/market-calendar.json ./
 RUN FILANG_STUDY_DATA=/work/data python prepare_recording.py --parquet /work/source.parquet --encoder /work/bars.py
 
 # The shared Filang engine the bench asks everything of: the browser package of one published release, checked

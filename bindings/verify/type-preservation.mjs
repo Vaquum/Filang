@@ -27,9 +27,7 @@ async function open(directory) {
   const { FilangEngine } = await import(pathToFileURL(resolve(directory, 'index.mjs')));
   const engine = await FilangEngine.create(readFileSync(resolve(directory, 'filang_engine.wasm')));
   engine.loadCsv(csv, interval);
-  const cal = bundle.cal;
-  engine.setCalendar([[cal.covStart, cal.covEnd], ...cal.sessions.map(s => [s.dayStart, s.close, s.weekday])]
-    .map(row => row.join('\t')).join('\n') + '\n');
+  engine.setCalendar(bundle.cal.engineTable(), {table: bundle.cal.id});
   for (const { text, sha256 } of definitions) engine.installDefinition(text, sha256);
   return engine;
 }

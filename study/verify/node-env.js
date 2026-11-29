@@ -14,6 +14,7 @@ export function loadEnvironment() {
     csvBytes: readBytes(DATA_FILES.bars),
     provenanceBytes: readBytes(DATA_FILES.provenance),
     sessionsBytes: readBytes(DATA_FILES.sessions),
+    calendarPinBytes: readBytes(DATA_FILES.calendarPin),
     extensions: EXTENSION_FILES.filter((f) => fs.existsSync(path.join(ROOT, f))).map((f) => ({ file: f, bytes: readBytes(f) })),
   });
 }

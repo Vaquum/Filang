@@ -46,7 +46,7 @@ valid(level.choose('prior_high').text);
 assert.ok(!level.labels.includes('price') && !level.labels.includes('prior_utc_day_low'));
 const point = suggest(header + 'find candle_relation(price(§), right: price(high, bars_ago: 1))');
 valid(point.choose('close').text);
-assert.ok(where.labels.includes('quiet_friday_close') && where.labels.includes('quiet_friday_close_v2'));
+assert.ok(where.labels.includes('quiet_friday_close_v3') && where.labels.includes('quiet_friday_close_v4'));
 assert.ok(!where.labels.includes('close_return'));
 assert.ok(group.choose('completed_trend').text.endsWith('completed_trend(frame: 4h)'));
 assert.ok(where.choose('completed_trend').text.endsWith('completed_trend(frame: 4h) = up'));
@@ -168,8 +168,8 @@ for (const partial of [
   for (let i = 0; i <= partial.length; i++) assert.doesNotThrow(() => queryCompletions(partial, i, env));
 }
 // An installed callable may own the ASCII name of a subsequently added pattern.
-const specimen = bundle.extensions.find(r => r.def.version === 1).artifact;
-const custom = { ...specimen, id: 'hammer', title: 'Tester’s custom condition' };
+const specimen = bundle.extensions.find(r => r.def.version === 3).artifact;
+const custom = { ...specimen, id: 'hammer', version: 1, title: 'Tester’s custom condition' };
 const text = JSON.stringify(custom);
 installSaved(bundle, [{ file: 'hammer.json', text, sha256: sha256Hex(new TextEncoder().encode(text)) }]);
 valid(suggest(header + 'find §').choose('Hammer').text);

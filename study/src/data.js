@@ -187,6 +187,27 @@ function ymd(s) {
   return [Number(m[1]), Number(m[2]) - 1, Number(m[3])];
 }
 
+/**
+ * The workspace's session table from the published NYSE sessions: `nyse_sessions.json` of the dataset the pin names
+ * (study/market-calendar.json), a `market_sessions/1` projection. The bytes must be the pinned file. The table's id is
+ * the dataset and its full revision, the id the engine and the definitions name.
+ */
+export function publishedSessions(bytes, pin) {
+  if (sha256Hex(bytes) !== pin.sha256 || bytes.length !== pin.bytes) throw new DataError(`${pin.file} is not the file ${pin.dataset}@${pin.revision} pins`);
+  const json = JSON.parse(new TextDecoder('utf-8').decode(bytes));
+  const meta = json.meta || {};
+  if (json.projection_version !== 'market_sessions/1' || meta.exchange !== 'XNYS') throw new DataError(`${pin.file} is not market_sessions/1 for XNYS`);
+  const title = Object.fromEntries(Object.entries(WEEKDAY_NAMES).map(([name, short]) => [short, name]));
+  return {
+    id: `${pin.dataset.replace('/', '.')}.${pin.revision}`,
+    zone: meta.timezone,
+    sources: [`https://huggingface.co/datasets/${pin.dataset}/blob/${pin.revision}/${pin.file}`],
+    start_date_inclusive: meta.coverage?.start,
+    end_date_exclusive: meta.coverage?.end,
+    sessions: json.records.map((r) => ({ date: r.date, weekday: title[r.weekday], open_ms: Date.parse(r.open_at), close_ms: Date.parse(r.close_at) })),
+  };
+}
+
 export class SessionCalendar {
   constructor(json, digest) {
     if (!json || !Array.isArray(json.sessions) || !json.sessions.length) throw new DataError('session table has no sessions');
@@ -247,6 +268,11 @@ export class SessionCalendar {
   }
 
   covers(a, b) { return a >= this.covStart && b <= this.covEnd; }
+
+  /** The engine's table text: the covered days, then each session's New York midnight, close and weekday. */
+  engineTable() {
+    return [[this.covStart, this.covEnd], ...this.sessions.map((s) => [s.dayStart, s.close, s.weekday])].map((row) => row.join('\t')).join('\n') + '\n';
+  }
 
   tzLabel(offsetMs) {
     if (this.zone === 'America/New_York') { if (offsetMs === 5 * 3600000) return 'EST'; if (offsetMs === 4 * 3600000) return 'EDT'; }

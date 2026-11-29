@@ -583,13 +583,14 @@ async function start() {
   el('jump-builder').onclick = () => jumpTo('question-title');
   el('save-open').onclick = saveDialog;
   try {
-    const [csvBytes, provenanceBytes, sessionsBytes, ...defs] = await Promise.all(
+    const [csvBytes, provenanceBytes, sessionsBytes, calendarPinBytes, ...defs] = await Promise.all(
       [...Object.values(DATA_FILES), ...EXTENSION_FILES].map(bytes),
     );
     state.env = buildEnvironment({
       csvBytes,
       provenanceBytes,
       sessionsBytes,
+      calendarPinBytes,
       extensions: EXTENSION_FILES.map((file, i) => ({ file, bytes: defs[i] })),
     });
     if (!state.env.digestVerified || state.env.extensions.some((e) => !e.ok))
