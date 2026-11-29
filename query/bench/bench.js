@@ -1,6 +1,7 @@
 // Filang query bench. One locked canvas shows the pattern; the question is written in its row labels.
 // Panels around it toggle: the pattern catalogue, the inspector, and a drawer for cases, tape, query and the Limen hand-off.
-import { load, loaded, geometryRadiusReceipt, sources, PINNED, run, describe, count, rec, env, definition, HEAD, ANY_CLOSE, T, F, U, isoUTC, int, pct, share, nyText, price, observed } from '/shared/filang.js';
+import { load, loaded, geometryRadiusReceipt, sources, PINNED, run, describe, count, rec, env, definition, HEAD, ANY_CLOSE, T, F, U, isoUTC, int, pct, share, nyText, price, observed, engine } from '/shared/filang.js';
+import { limenSfd } from '/shared/limen.js';
 import { CLAUSES, PATTERNS, PRESETS, HORIZONS, OFFERS, DIMENSIONS, make, clone, toText, bodyText, fromText, clauseText, splitText, phraseText, drawingBars, drawingHeld, drawingRecorded, drawingDimensions, g1Price, g1Parts, offered, dimensionsIn } from '/shared/vocab.js';
 import { readLink, packetFromG1, casePacket, composerLink, relationsOf, attach, decodeDrawing, drawingG1, pinnedExpression } from '/shared/handoff.js';
 import { h, mount, $, plate, phrase, slotPopover, closePopover, refocusSlot } from '/shared/ui.js';
@@ -981,20 +982,31 @@ function renderDrawer() {
     mount(body, formal.el);
   } else {
     const man = res.manifest;
-    mount(el, head('Limen', 'Hand-off as a rule-based Single-File Decoder. Not connected in this prototype.',
-      h('button', { type: 'button', disabled: true, title: 'The Limen connection is not wired in this prototype' }, 'Send to Limen')), body);
+    let sfd = null; let refused = null;
+    try {
+      const d = engine.describeStudy(man.query);
+      const groupKeys = d.ast.group ? engine.studyRows(man.query, { candidate: 0, limit: 1 }).group_labels.map((g) => g.key) : [];
+      sfd = limenSfd({ ast: d.ast, candidatesOf: (text) => engine.describeStudy(text).candidates, groupKeys, windowStart: rec().t0 });
+    } catch (e) { refused = e.message; }
+    if (!sfd) { mount(el, head('Limen', `No Single-File Decoder for this question: ${refused}`), body); return; }
+    const p = sfd.plan; const s = p.splits;
+    const copy = h('button', { type: 'button', onclick: async () => { try { await navigator.clipboard.writeText(sfd.yaml); copy.textContent = 'Copied'; } catch { copy.textContent = 'Select the text to copy'; } setTimeout(() => { copy.textContent = 'Copy'; }, 1400); } }, 'Copy');
+    const save = h('button', { type: 'button', onclick: () => { const url = URL.createObjectURL(new Blob([sfd.yaml], { type: 'text/yaml' })); const a = h('a', { href: url, download: p.file }); document.body.append(a); a.click(); a.remove(); URL.revokeObjectURL(url); } }, 'Download');
+    mount(el, head('Limen', `${p.file} · limen run ${p.file}`, [copy, save]), body);
     mount(body, h('div', { class: 'handoff' },
-      h('div', null, label('Pinned by the engine for this run'), h('dl', null,
-        h('dt', null, 'query'), h('dd', null, man.query),
-        h('dt', null, 'runs'), h('dd', null, man.candidates.map((c) => c.label).join(' · ')),
-        h('dt', null, 'source'), h('dd', null, `${man.pins.source.instrument} ${man.pins.source.bar} · ${int(man.pins.source.rows)} rows · sha256 ${man.pins.source.csv_sha256.slice(0, 16)}… ${man.pins.source.verified ? 'verified' : 'unverified'}`),
-        h('dt', null, 'calendar'), h('dd', null, man.pins.calendars.map((c) => `${c.id} · sha256 ${c.sha256.slice(0, 16)}…`).join(' · ')),
-        h('dt', null, 'calendar source'), h('dd', null, calendarSource(env().calendar)),
-        h('dt', null, 'definitions'), h('dd', null, man.pins.definitions.join(' · ')),
-        h('dt', null, 'engine'), h('dd', null, `${man.engine.name} ${man.engine.version} · ${man.arithmetic}`))),
-      h('div', null, label('Still to declare before it is a strategy'), h('ul', null,
-        ['Entry: the first eligible open strictly after the deciding close.', 'Exit: stop, target and expiry, with a declared intrabar policy.', 'Costs: fees and slippage on its own ledger.', 'Holdout: one chronological holdout, sealed before the search.',
-          'This bench measures observed close-to-close returns. It is a study, not a backtest.'].map((t) => h('li', null, t))))));
+      h('div', null, label('What Limen runs'), h('dl', null,
+        h('dt', null, 'questions'), h('dd', null, p.questions.length === 1 ? 'this question' : `one per group, ${p.questions.length}`),
+        h('dt', null, 'candidates'), h('dd', null, p.labels.join(' · ') || 'one'),
+        h('dt', null, 'hold'), h('dd', null, `${p.holdText.join(' · ')} from each match`),
+        h('dt', null, 'rounds'), h('dd', null, int(p.rounds)),
+        h('dt', null, 'bars'), h('dd', null, `${p.data} · ${p.barText}`),
+        h('dt', null, 'train'), h('dd', null, `${s.train_start} → ${s.train_end}`),
+        h('dt', null, 'validation'), h('dd', null, `${s.val_start} → ${s.val_end}`),
+        h('dt', null, 'test'), h('dd', null, `${s.test_start} → ${s.test_end}, the day this window opens`),
+        h('dt', null, 'position'), h('dd', null, 'long from the close a match is decided at, flat otherwise'),
+        h('dt', null, 'costs'), h('dd', null, `${p.feeBps} bps fee and ${p.slipBps} bps slippage a fill, ${2 * (p.feeBps + p.slipBps)} bps a round trip`),
+        h('dt', null, 'engine'), h('dd', null, `${man.engine.name} ${man.engine.version}`))),
+      h('pre', { class: 'sfd' }, sfd.yaml)));
   }
 }
 

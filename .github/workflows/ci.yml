@@ -76,6 +76,7 @@ jobs:
           node query/verify/suggestions.mjs
           node query/verify/cube-source.mjs
           node query/verify/calendar.mjs
+          node query/verify/limen.mjs
           node query/verify/dimensions.mjs
           node query/verify/parity.mjs
           # and once more on the published release the bench's image is built with
@@ -83,6 +84,7 @@ jobs:
           FILANG_QUERY_ENGINE_DIR="$RUNNER_TEMP/filang-query-engine" node query/verify/parity.mjs
           FILANG_QUERY_ENGINE_DIR="$RUNNER_TEMP/filang-query-engine" node query/verify/handoff.mjs
           FILANG_QUERY_ENGINE_DIR="$RUNNER_TEMP/filang-query-engine" node query/verify/calendar.mjs
+          FILANG_QUERY_ENGINE_DIR="$RUNNER_TEMP/filang-query-engine" node query/verify/limen.mjs
           FILANG_QUERY_ENGINE_DIR="$RUNNER_TEMP/filang-query-engine" node query/verify/dimensions.mjs
           node bindings/verify/chromium.mjs "$(command -v google-chrome)" data/study/recorded-bars.csv "$RUNNER_TEMP/filang-limen.csv"
       - name: Export the integration packages
