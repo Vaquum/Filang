@@ -7,6 +7,7 @@
 !query/bench
 !query/shared
 !study/data-provenance.json
+!study/market-calendar.json
 !study/recording-lock.json
 !study/prepare_recording.py
 !bindings/fetch_browser.py
