@@ -138,9 +138,11 @@ export class FilangEngine {
     return result;
   }
 
-  setCalendar(tsv = "", {table} = {}) {
-    return table === undefined ? this.#call("calendar", tsv)
-      : this.#call("calendar-named", `${table}\n${tsv}`);
+  setCalendar(tsv, {table} = {}) {
+    if (typeof tsv !== "string" || !tsv || typeof table !== "string" || !table) {
+      throw new TypeError("setCalendar needs the session table's text and its id");
+    }
+    return this.#call("calendar-named", `${table}\n${tsv}`);
   }
 
   installDefinition(text, sha256) {

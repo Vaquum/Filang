@@ -120,8 +120,10 @@ by distance. The default radius is zero. Study's `exact_g1` and
 Use `study(query, {candidate})` for Query's Filang text and its close-anchored
 counts, eligible closes, unknowns, groups and outcomes. Candidate indices
 are zero-based. Omit the index to run all candidates. `check(query)` validates
-the same text and returns its candidate count. `setCalendar()` loads the
-bundled NYSE table. Pass TSV and `{table: id}` for a different pinned table.
+the same text and returns its candidate count. `setCalendar(tsv, {table})` loads a
+session table: the NYSE sessions every consumer reads are published as
+`vaquum/market_calendar`, and the id names the dataset and its revision
+(`vaquum.market_calendar.<revision>`). The engine bundles no table.
 `installDefinition(text, sha256)` checks the bytes, dependency pins and
 recorded conformance cases before adding the definition to the recording's registry. `catalogue()`
 returns the generated named candle definitions.
@@ -247,7 +249,7 @@ target/release/filang engine --operation domain --width 24 \
 target/release/filang engine --operation counts --bars recording.csv \
   --interval-ms 900000 --reading chained --pattern 'g1:o:0,1,2,2,u'
 target/release/filang engine --operation study --bars recording.csv \
-  --interval-ms 900000 --calendar pinned --query study.filang
+  --interval-ms 900000 --calendar nyse.tsv --calendar-table vaquum.market_calendar.<revision> --query study.filang
 ```
 
 The recording header and units are in [the dimensions contract](../docs/G1_DIMENSIONS.md).

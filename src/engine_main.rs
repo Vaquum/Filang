@@ -56,13 +56,9 @@ fn engine_cli(mut flags: HashMap<String, String>) -> Result<String> {
         let csv = fs::read_to_string(bars).map_err(|e| e.to_string())?;
         session.call(format!("load-csv\n{interval}\t{instrument}\n{csv}").as_bytes())?;
         if let Some(path) = flags.remove("--calendar") {
-            if path == "pinned" {
-                session.call(b"calendar\n")?;
-            } else {
-                let tsv = fs::read_to_string(path).map_err(|e| e.to_string())?;
-                let table = take(&mut flags, "--calendar-table")?;
-                session.call(format!("calendar-named\n{table}\n{tsv}").as_bytes())?;
-            }
+            let tsv = fs::read_to_string(path).map_err(|e| e.to_string())?;
+            let table = take(&mut flags, "--calendar-table")?;
+            session.call(format!("calendar-named\n{table}\n{tsv}").as_bytes())?;
         }
         if let Some(path) = flags.remove("--definition") {
             let definition = fs::read_to_string(path).map_err(|e| e.to_string())?;
