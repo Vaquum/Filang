@@ -906,7 +906,7 @@ impl<'a> Compiler<'a> {
         if self.choice_name(expr)? == "nyse_regular" && self.environment.calendar.is_some() {
             Ok(())
         } else {
-            Err("load the pinned nyse_regular calendar before using this call".into())
+            Err("load an nyse_regular calendar table before using this call".into())
         }
     }
 

@@ -54,16 +54,3 @@ if (process.argv.includes("--check")) {
   fs.writeFileSync(termPath, termText);
 }
 
-const {SessionCalendar} = await import("../src/data.js");
-const calendar = new SessionCalendar(JSON.parse(fs.readFileSync(
-  new URL("../nyse-sessions.json", import.meta.url), "utf8",
-)));
-const rows = [[calendar.covStart, calendar.covEnd],
-  ...calendar.sessions.map(({dayStart, close, weekday}) => [dayStart, close, weekday])];
-const table = rows.map((row) => row.join("\t")).join("\n") + "\n";
-const calendarPath = new URL("./nyse.tsv", import.meta.url);
-if (process.argv.includes("--check")) {
-  if (fs.readFileSync(calendarPath, "utf8") !== table) throw new Error("Filang calendar is stale");
-} else {
-  fs.writeFileSync(calendarPath, table);
-}
